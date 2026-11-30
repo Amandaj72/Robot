@@ -54,6 +54,7 @@ void gererMoteurs();
 void gererDirection();
 void gererZ();
 void gererangle();
+bool boutonPS2Appuye(uint8_t bouton);
 void tirerNerf();
 void gererLaser();
 void automatique();
@@ -102,21 +103,27 @@ void setup() {
   // on démarre la communication I2C avec le capteur
   gfd.begin(&Wire);
   Serial.println("Capteur Gesture & Face pret !");
+
+  delay(300);
+  ps2x.read_gamepad(false, false);
 }
 
 void loop() {
   ps2x.read_gamepad(false, false);
 
-  static bool boutonAutoPrecedent = false;
-  bool boutonAuto = ps2x.Button(PSB_PAD_UP);
-  bool nouvelAppuiAuto = boutonAuto && !boutonAutoPrecedent;
-  boutonAutoPrecedent = boutonAuto;
+  // Sécurité : si Haut et Bas sont détectés ensemble, c'est un bug de com PS2 -> on ignore
+  if (ps2x.Button(PSB_PAD_UP) && ps2x.Button(PSB_PAD_DOWN)) {
+    delay(20);
+    return;
+  }
 
-  if (nouvelAppuiAuto) {
+  // Détection d'un nouvel appui sur Haut (PS2X a déjà une fonction pour ça)
+  if (ps2x.ButtonPressed(PSB_PAD_UP)) {
     modeAutomatique = !modeAutomatique;
     Serial.print("Mode automatique: ");
     Serial.println(modeAutomatique ? "ON" : "OFF");
 
+    // Si on vient d'entrer en mode auto, on coupe les moteurs et le laser une seule fois
     if (modeAutomatique) {
       analogWrite(E1, 0);
       analogWrite(E2, 0);
@@ -141,7 +148,7 @@ void loop() {
   delay(20);
 }
 
-// put function definitions here:
+
 void gererMoteurs() {
   // Choix : axe y du joystick gauche pour avancer/reculer
   int joyY = ps2x.Analog(PSS_LY);
@@ -234,7 +241,6 @@ void gererangle() {
   }
 }
 
-
 void tirerNerf() {
   static bool boutonPrecedent = false;
   bool boutonAppuye = ps2x.Button(PSB_R2);
@@ -269,10 +275,6 @@ void gererLaser() {
 
 void automatique() {
   static unsigned long derniereLecture = 0;
-  static bool erreurCapteurSignalee = false;
-
-  ledAllumee = false;
-  digitalWrite(pinLaser, LOW);
 
   if (millis() - derniereLecture < 500) {
     return;
@@ -280,39 +282,23 @@ void automatique() {
   derniereLecture = millis();
 
   uint16_t nombreVisages = gfd.getFaceNumber();
-  if (nombreVisages == 0xFFFF) {
-    if (!erreurCapteurSignalee) {
-      Serial.println("Erreur de lecture du capteur");
-      erreurCapteurSignalee = true;
-    }
-    return;
-  }
-
-  if (nombreVisages == 0) {
-    erreurCapteurSignalee = false;
-    Serial.println("Aucun visage detecte");
-    return;
-  }
-
   uint16_t geste = gfd.getGestureType();
   uint16_t score = gfd.getGestureScore();
-  if (geste == 0xFFFF || score == 0xFFFF) {
-    if (!erreurCapteurSignalee) {
-      Serial.println("Lecture du geste invalide");
-      erreurCapteurSignalee = true;
-    }
-    return;
-  }
 
-  erreurCapteurSignalee = false;
-
-  Serial.print("Geste detecte: ");
+  Serial.print("Visages: ");
+  Serial.print(nombreVisages);
+  Serial.print(" | Geste: ");
   Serial.print(geste);
-  Serial.print(" | score: ");
+  Serial.print(" | Score: ");
   Serial.println(score);
 
   if (geste == 4) {
-    Serial.println("Geste jaune");
-    tirerNerf();
+    Serial.println("Nerf tirer");
+    digitalWrite(pinMoteurLanceur, HIGH);
+    delay(500);
+    Servo_tire.write(30);
+    delay(1000);
+    digitalWrite(pinMoteurLanceur, LOW);
+    Servo_tire.write(90);
   }
 }
