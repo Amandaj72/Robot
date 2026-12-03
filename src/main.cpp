@@ -279,6 +279,10 @@ void gererLaser() {
 
 void automatique() {
   static unsigned long derniereLecture = 0;
+  static bool cibleActive = false;
+  static int cibleX = 160;
+  static int cibleY = 120;
+  static unsigned long dernierVuCible = 0;
 
   if (millis() - derniereLecture < 200) {
     return;
@@ -291,10 +295,47 @@ void automatique() {
   int faceX = gfd.getFaceLocationX();
   int faceY = gfd.getFaceLocationY();
 
-  // Si erreur de lecture ou aucun visage, on ne bouge pas
+  // Aucun visage ou erreur : on relâche le verrouillage après 1 seconde
   if (nombreVisages == 0xFFFF || nombreVisages == 0) {
+    if (millis() - dernierVuCible > 1000) {
+      cibleActive = false;
+    }
     return;
   }
+
+  // --- RÉGLAGES DU SUIVI ---
+  const int CENTRE_X = 160;   // Milieu de l'image (50 si échelle 0-100, ou 160 si 0-320)
+  const int CENTRE_Y = 120;   // Milieu de l'image (50 si échelle 0-100, ou 120 si 0-240)
+  const int ZONE_MORTE = 45;  // Tolérance autour du centre pour éviter que ça tremble
+  const int PAS = 1;         // Vitesse de correction en degrés par étape
+  const int SEUIL_SAUT = 50; // Au-delà de 50 px d'écart, on considère que c'est un autre visage
+
+  // Calcul des distances par rapport au centre (sans racine carrée pour rester rapide)
+  long distNouveauCentre = (long)(faceX - CENTRE_X) * (faceX - CENTRE_X) +
+                           (long)(faceY - CENTRE_Y) * (faceY - CENTRE_Y);
+  long distCibleCentre   = (long)(cibleX - CENTRE_X) * (cibleX - CENTRE_X) +
+                           (long)(cibleY - CENTRE_Y) * (cibleY - CENTRE_Y);
+
+  // --- GESTION DE LA PRIORITÉ SI PLUSIEURS VISAGES ---
+  if (nombreVisages > 1 && cibleActive) {
+    bool estAutreVisage = (abs(faceX - cibleX) > SEUIL_SAUT || abs(faceY - cibleY) > SEUIL_SAUT);
+
+    if (estAutreVisage) {
+      // Si l'autre visage est plus loin du centre et que notre cible était vue récemment, on l'ignore
+      if (distNouveauCentre >= distCibleCentre && (millis() - dernierVuCible < 1000)) {
+        Serial.println("Autre visage plus loin -> ignore");
+        return;
+      }
+      Serial.println("Changement de cible : visage plus proche du centre !");
+    }
+  }
+
+  // On valide et mémorise la cible actuelle
+  cibleActive = true;
+  cibleX = faceX;
+  cibleY = faceY;
+  dernierVuCible = millis();
+
   Serial.print("Visage X: ");
   Serial.print(faceX);
   Serial.print(" | Y: ");
@@ -305,13 +346,7 @@ void automatique() {
   Serial.print(geste);
   Serial.print(" | Score: ");
   Serial.println(score);
-
-  // --- RÉGLAGES DU SUIVI ---
-  const int CENTRE_X = 160;   // Milieu de l'image (50 si échelle 0-100, ou 160 si 0-320)
-  const int CENTRE_Y = 120;   // Milieu de l'image (50 si échelle 0-100, ou 120 si 0-240)
-  const int ZONE_MORTE = 45;  // Tolérance autour du centre pour éviter que ça tremble
-  const int PAS = 1;         // Vitesse de correction en degrés par étape
-
+  
   int erreurX = faceX - CENTRE_X;
   int erreurY = faceY - CENTRE_Y;
 
