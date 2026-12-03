@@ -44,6 +44,9 @@ int currentSpeed = 0;
 bool modeAutomatique = false;
 bool ledAllumee = false;
 
+int positionZ = 90;
+int positionAngle = 90;
+
 //capteur caméra
 DFRobot_GestureFaceDetection_I2C gfd(0x72);
 // D/T => SDA Vert
@@ -192,7 +195,6 @@ void gererDirection() {
 
 void gererZ() {
   // Le joystick droit déplace progressivement Z; le relâchement garde la position.
-  static int positionZ = 90;
   static unsigned long dernierPas = 0;
 
   int joyX = ps2x.Analog(PSS_RX);
@@ -219,7 +221,6 @@ void gererZ() {
 
 void gererangle() {
   // L'axe vertical commande progressivement l'angle; le relâchement garde la position.
-  static int positionAngle = 90;
   static unsigned long dernierPas = 0;
 
   int joyY = ps2x.Analog(PSS_RY);
@@ -279,7 +280,7 @@ void gererLaser() {
 void automatique() {
   static unsigned long derniereLecture = 0;
 
-  if (millis() - derniereLecture < 500) {
+  if (millis() - derniereLecture < 200) {
     return;
   }
   derniereLecture = millis();
@@ -287,13 +288,54 @@ void automatique() {
   uint16_t nombreVisages = gfd.getFaceNumber();
   uint16_t geste = gfd.getGestureType();
   uint16_t score = gfd.getGestureScore();
+  int faceX = gfd.getFaceLocationX();
+  int faceY = gfd.getFaceLocationY();
 
+  // Si erreur de lecture ou aucun visage, on ne bouge pas
+  if (nombreVisages == 0xFFFF || nombreVisages == 0) {
+    return;
+  }
+  Serial.print("Visage X: ");
+  Serial.print(faceX);
+  Serial.print(" | Y: ");
+  Serial.println(faceY);
   Serial.print("Visages: ");
   Serial.print(nombreVisages);
   Serial.print(" | Geste: ");
   Serial.print(geste);
   Serial.print(" | Score: ");
   Serial.println(score);
+
+  // --- RÉGLAGES DU SUIVI ---
+  const int CENTRE_X = 160;   // Milieu de l'image (50 si échelle 0-100, ou 160 si 0-320)
+  const int CENTRE_Y = 120;   // Milieu de l'image (50 si échelle 0-100, ou 120 si 0-240)
+  const int ZONE_MORTE = 45;  // Tolérance autour du centre pour éviter que ça tremble
+  const int PAS = 1;         // Vitesse de correction en degrés par étape
+
+  int erreurX = faceX - CENTRE_X;
+  int erreurY = faceY - CENTRE_Y;
+
+  // Pilotage de l'axe X (Servo_Z)
+  if (abs(erreurX) > ZONE_MORTE) {
+    if (erreurX > 0) {
+      positionZ -= PAS; // Si le servo tourne du mauvais côté, change -= en +=
+    } else {
+      positionZ += PAS; // et ici += en -=
+    }
+    positionZ = constrain(positionZ, 0, 180);
+    Servo_Z.write(positionZ);
+  }
+
+  // Pilotage de l'axe Y (Servo_angle)
+  if (abs(erreurY) > ZONE_MORTE) {
+    if (erreurY > 0) {
+      positionAngle += PAS; // Si le servo va dans le mauvais sens, inverse += et -=
+    } else {
+      positionAngle -= PAS;
+    }
+    positionAngle = constrain(positionAngle, 30, 135);
+    Servo_angle.write(positionAngle);
+  }
 
   if (geste == 4) {
     Serial.println("Nerf tirer");
