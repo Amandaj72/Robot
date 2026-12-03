@@ -46,8 +46,8 @@ bool ledAllumee = false;
 
 //capteur caméra
 DFRobot_GestureFaceDetection_I2C gfd(0x72);
-// D/T => SDA
-// C/R => SCL
+// D/T => SDA Vert
+// C/R => SCL Bleu
 
 // put function declarations here:
 void gererMoteurs();
@@ -99,6 +99,9 @@ void setup() {
     // pour avoir plus de détails par erreur, regarder code à la fin de cet article :
     // www.hackster.io/igorF2/arduino-robot-with-ps2-controller-playstation-2-joystick-85bddc
   }
+
+  delay(1000); // Laisse 1 seconde au récepteur PS2 pour se synchroniser
+  ps2x.read_gamepad(false, false);
 
   // on démarre la communication I2C avec le capteur
   gfd.begin(&Wire);
@@ -222,7 +225,7 @@ void gererangle() {
   int joyY = ps2x.Analog(PSS_RY);
   int deviation = abs(joyY - 128);
 
-  if (deviation <= 15) {
+  if (deviation <= 30) {
     return;
   }
 
