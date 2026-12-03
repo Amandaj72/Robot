@@ -211,7 +211,7 @@ void gererZ() {
   }
 
   dernierPas = maintenant;
-  int direction = joyX < 128 ? -1 : 1;
+  int direction = joyX < 128 ? 1 : -1;
   int nouvellePosition = constrain(positionZ + direction, 0, 180);
   if (nouvellePosition != positionZ) {
     positionZ = nouvellePosition;
@@ -318,9 +318,9 @@ void automatique() {
   // Pilotage de l'axe X (Servo_Z)
   if (abs(erreurX) > ZONE_MORTE) {
     if (erreurX > 0) {
-      positionZ -= PAS; // Si le servo tourne du mauvais côté, change -= en +=
+      positionZ += PAS; // Si le servo tourne du mauvais côté, change -= en +=
     } else {
-      positionZ += PAS; // et ici += en -=
+      positionZ -= PAS; // et ici += en -=
     }
     positionZ = constrain(positionZ, 0, 180);
     Servo_Z.write(positionZ);
