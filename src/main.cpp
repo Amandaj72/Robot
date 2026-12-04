@@ -284,7 +284,7 @@ void automatique() {
   static int cibleY = 120;
   static unsigned long dernierVuCible = 0;
 
-  if (millis() - derniereLecture < 200) {
+  if (millis() - derniereLecture < 80) {
     return;
   }
   derniereLecture = millis();
@@ -304,9 +304,9 @@ void automatique() {
   }
 
   // --- RÉGLAGES DU SUIVI ---
-  const int CENTRE_X = 160;   // Milieu de l'image (50 si échelle 0-100, ou 160 si 0-320)
-  const int CENTRE_Y = 120;   // Milieu de l'image (50 si échelle 0-100, ou 120 si 0-240)
-  const int ZONE_MORTE = 45;  // Tolérance autour du centre pour éviter que ça tremble
+  const int CENTRE_X = 320;   // Milieu de l'image (50 si échelle 0-100, ou 160 si 0-320)
+  const int CENTRE_Y = 210;   // Milieu de l'image (50 si échelle 0-100, ou 120 si 0-240)
+  const int ZONE_MORTE = 20;  // Tolérance autour du centre pour éviter que ça tremble
   const int PAS = 1;         // Vitesse de correction en degrés par étape
   const int SEUIL_SAUT = 50; // Au-delà de 50 px d'écart, on considère que c'est un autre visage
 
